@@ -19,9 +19,9 @@ fn metadata_matches_sv_token() {
 
     assert_eq!(
         token_client.name(),
-        String::from_str(&env, "Stream Vault Token")
+        String::from_str(&env, "Stratos Vesting Token")
     );
-    assert_eq!(token_client.symbol(), String::from_str(&env, "SV"));
+    assert_eq!(token_client.symbol(), String::from_str(&env, "SVT"));
     assert_eq!(token_client.decimals(), 7);
 }
 

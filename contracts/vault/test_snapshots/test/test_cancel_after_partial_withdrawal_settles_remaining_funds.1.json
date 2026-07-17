@@ -37,7 +37,7 @@
           "function": {
             "contract_fn": {
               "contract_address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHK3M",
-              "function_name": "create_stream",
+              "function_name": "open_vault",
               "args": [
                 {
                   "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4"
@@ -89,7 +89,7 @@
           "function": {
             "contract_fn": {
               "contract_address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHK3M",
-              "function_name": "withdraw",
+              "function_name": "release_matured",
               "args": [
                 {
                   "u64": "1"
@@ -108,7 +108,7 @@
           "function": {
             "contract_fn": {
               "contract_address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHK3M",
-              "function_name": "cancel_stream",
+              "function_name": "terminate_vault",
               "args": [
                 {
                   "u64": "1"
@@ -287,10 +287,18 @@
                 "map": [
                   {
                     "key": {
-                      "symbol": "deposit"
+                      "symbol": "beneficiary"
                     },
                     "val": {
-                      "i128": "60"
+                      "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAK3IM"
+                    }
+                  },
+                  {
+                    "key": {
+                      "symbol": "depositor"
+                    },
+                    "val": {
+                      "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4"
                     }
                   },
                   {
@@ -303,18 +311,10 @@
                   },
                   {
                     "key": {
-                      "symbol": "recipient"
+                      "symbol": "principal"
                     },
                     "val": {
-                      "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAK3IM"
-                    }
-                  },
-                  {
-                    "key": {
-                      "symbol": "sender"
-                    },
-                    "val": {
-                      "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4"
+                      "i128": "60"
                     }
                   },
                   {
@@ -335,7 +335,7 @@
                   },
                   {
                     "key": {
-                      "symbol": "withdrawn"
+                      "symbol": "withdrawn_amount"
                     },
                     "val": {
                       "i128": "60"
@@ -359,7 +359,7 @@
               "key": {
                 "vec": [
                   {
-                    "symbol": "recipient_streams"
+                    "symbol": "beneficiary_to_vaults"
                   },
                   {
                     "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAK3IM"
@@ -390,7 +390,7 @@
               "key": {
                 "vec": [
                   {
-                    "symbol": "sender_streams"
+                    "symbol": "depositor_to_vaults"
                   },
                   {
                     "address": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAITA4"
@@ -428,7 +428,7 @@
                   "storage": [
                     {
                       "key": {
-                        "symbol": "counter"
+                        "symbol": "vault_id_counter"
                       },
                       "val": {
                         "u64": "1"

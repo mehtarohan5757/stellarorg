@@ -13,7 +13,7 @@ fn setup_test_env(
     Address,
     Address,
     Address,
-    StreamContractClient<'static>,
+    StratosContractClient<'static>,
     TokenContractClient<'static>,
 ) {
     env.mock_all_auths();
@@ -24,115 +24,115 @@ fn setup_test_env(
     let token_client = TokenContractClient::new(env, &token_id);
     token_client.initialize(&admin);
 
-    // Register stream contract
-    let stream_id = env.register_contract(None, StreamContract);
-    let stream_client = StreamContractClient::new(env, &stream_id);
+    // Register Stratos contract
+    let vault_contract_id = env.register_contract(None, StratosContract);
+    let vault_client = StratosContractClient::new(env, &vault_contract_id);
 
-    let sender = Address::generate(env);
-    let recipient = Address::generate(env);
+    let depositor = Address::generate(env);
+    let beneficiary = Address::generate(env);
 
-    // Mint tokens to sender
-    token_client.mint(&sender, &1000);
+    // Mint tokens to depositor
+    token_client.mint(&depositor, &1000);
 
-    (sender, recipient, token_id, stream_client, token_client)
+    (depositor, beneficiary, token_id, vault_client, token_client)
 }
 
 #[test]
-fn test_create_stream_locks_deposit() {
+fn test_open_vault_locks_principal() {
     let env = Env::default();
-    let (sender, recipient, token_id, stream_client, token_client) = setup_test_env(&env);
+    let (depositor, beneficiary, token_id, vault_client, token_client) = setup_test_env(&env);
 
     env.ledger().set_timestamp(100);
-    let stream_id = stream_client.create_stream(&sender, &recipient, &token_id, &100, &10);
+    let vault_id = vault_client.open_vault(&depositor, &beneficiary, &token_id, &100, &10);
 
-    assert_eq!(stream_id, 1);
-    assert_eq!(token_client.balance(&sender), 900);
-    assert_eq!(token_client.balance(&stream_client.address), 100);
+    assert_eq!(vault_id, 1);
+    assert_eq!(token_client.balance(&depositor), 900);
+    assert_eq!(token_client.balance(&vault_client.address), 100);
 
-    let stream = stream_client.get_stream(&1);
-    assert_eq!(stream.sender, sender);
-    assert_eq!(stream.recipient, recipient);
-    assert_eq!(stream.deposit, 100);
-    assert_eq!(stream.start_time, 100);
-    assert_eq!(stream.duration, 10);
-    assert_eq!(stream.withdrawn, 0);
-    assert_eq!(stream.token, token_id);
+    let vault = vault_client.get_vault(&1);
+    assert_eq!(vault.depositor, depositor);
+    assert_eq!(vault.beneficiary, beneficiary);
+    assert_eq!(vault.principal, 100);
+    assert_eq!(vault.start_time, 100);
+    assert_eq!(vault.duration, 10);
+    assert_eq!(vault.withdrawn_amount, 0);
+    assert_eq!(vault.token, token_id);
 }
 
 #[test]
-fn test_vested_amount_calculation() {
+fn test_matured_balance_calculation() {
     let env = Env::default();
-    let (sender, recipient, token_id, stream_client, _) = setup_test_env(&env);
+    let (depositor, beneficiary, token_id, vault_client, _) = setup_test_env(&env);
 
     env.ledger().set_timestamp(100);
-    stream_client.create_stream(&sender, &recipient, &token_id, &100, &10);
+    vault_client.open_vault(&depositor, &beneficiary, &token_id, &100, &10);
 
-    // Test 2: vested_amount returns 0 at t=0
-    assert_eq!(stream_client.vested_amount(&1), 0);
+    // matured_balance returns 0 at t=0
+    assert_eq!(vault_client.matured_balance(&1), 0);
 
-    // vested_amount returns ~50% at t=duration/2 (t = 105)
+    // matured_balance returns ~50% at t=duration/2 (t = 105)
     env.ledger().set_timestamp(105);
-    assert_eq!(stream_client.vested_amount(&1), 50);
+    assert_eq!(vault_client.matured_balance(&1), 50);
 
-    // vested_amount returns 100% at t>=duration (t = 110)
+    // matured_balance returns 100% at t>=duration (t = 110)
     env.ledger().set_timestamp(110);
-    assert_eq!(stream_client.vested_amount(&1), 100);
+    assert_eq!(vault_client.matured_balance(&1), 100);
 
-    // vested_amount returns 100% at t = 115 (past duration)
+    // matured_balance returns 100% at t = 115 (past duration)
     env.ledger().set_timestamp(115);
-    assert_eq!(stream_client.vested_amount(&1), 100);
+    assert_eq!(vault_client.matured_balance(&1), 100);
 }
 
 #[test]
-fn test_withdraw_transfers_vested_amount() {
+fn test_release_matured_transfers_correct_amount() {
     let env = Env::default();
-    let (sender, recipient, token_id, stream_client, token_client) = setup_test_env(&env);
+    let (depositor, beneficiary, token_id, vault_client, token_client) = setup_test_env(&env);
 
     env.ledger().set_timestamp(100);
-    stream_client.create_stream(&sender, &recipient, &token_id, &100, &10);
+    vault_client.open_vault(&depositor, &beneficiary, &token_id, &100, &10);
 
     // Move to 50% vesting
     env.ledger().set_timestamp(105);
 
-    // Test 3: withdraw correctly transfers vested-and-not-yet-withdrawn amount
-    let withdrawn = stream_client.withdraw(&1);
-    assert_eq!(withdrawn, 50);
+    // withdraw correctly transfers vested-and-not-yet-withdrawn amount
+    let released = vault_client.release_matured(&1);
+    assert_eq!(released, 50);
 
     // Check balances
-    assert_eq!(token_client.balance(&recipient), 50);
-    assert_eq!(token_client.balance(&stream_client.address), 50);
+    assert_eq!(token_client.balance(&beneficiary), 50);
+    assert_eq!(token_client.balance(&vault_client.address), 50);
 
     // Move to 100% vesting
     env.ledger().set_timestamp(110);
-    let withdrawn_again = stream_client.withdraw(&1);
-    assert_eq!(withdrawn_again, 50);
-    assert_eq!(token_client.balance(&recipient), 100);
-    assert_eq!(token_client.balance(&stream_client.address), 0);
+    let released_again = vault_client.release_matured(&1);
+    assert_eq!(released_again, 50);
+    assert_eq!(token_client.balance(&beneficiary), 100);
+    assert_eq!(token_client.balance(&vault_client.address), 0);
 }
 
 #[test]
-fn test_withdraw_requires_recipient_auth() {
+fn test_release_requires_beneficiary_auth() {
     let env = Env::default();
-    let (sender, recipient, token_id, stream_client, _) = setup_test_env(&env);
+    let (depositor, beneficiary, token_id, vault_client, _) = setup_test_env(&env);
 
     env.ledger().set_timestamp(100);
-    stream_client.create_stream(&sender, &recipient, &token_id, &100, &10);
+    vault_client.open_vault(&depositor, &beneficiary, &token_id, &100, &10);
 
     env.ledger().set_timestamp(105);
 
-    // Call withdraw. Because mock_all_auths is on, it succeeds, but we will assert
-    // that the recipient's authorization was required for the withdraw call.
-    stream_client.withdraw(&1);
+    // Call release_matured. Because mock_all_auths is on, it succeeds, but we will assert
+    // that the beneficiary's authorization was required.
+    vault_client.release_matured(&1);
 
     let auths = env.auths();
     assert_eq!(auths.len(), 1);
     let (auth_address, invocation) = &auths[0];
-    assert_eq!(auth_address, &recipient);
+    assert_eq!(auth_address, &beneficiary);
 
     match &invocation.function {
         AuthorizedFunction::Contract((address, name, _args)) => {
-            assert_eq!(address, &stream_client.address);
-            assert_eq!(name, &soroban_sdk::Symbol::new(&env, "withdraw"));
+            assert_eq!(address, &vault_client.address);
+            assert_eq!(name, &soroban_sdk::Symbol::new(&env, "release_matured"));
         }
         _ => panic!("unexpected auth function"),
     }
@@ -140,65 +140,65 @@ fn test_withdraw_requires_recipient_auth() {
 
 #[test]
 #[should_panic]
-fn test_create_stream_fails_for_zero_deposit() {
+fn test_open_vault_fails_for_zero_principal() {
     let env = Env::default();
-    let (sender, recipient, token_id, stream_client, _) = setup_test_env(&env);
+    let (depositor, beneficiary, token_id, vault_client, _) = setup_test_env(&env);
 
-    stream_client.create_stream(&sender, &recipient, &token_id, &0, &10);
+    vault_client.open_vault(&depositor, &beneficiary, &token_id, &0, &10);
 }
 
 #[test]
 #[should_panic]
-fn test_create_stream_fails_for_zero_duration() {
+fn test_open_vault_fails_for_zero_duration() {
     let env = Env::default();
-    let (sender, recipient, token_id, stream_client, _) = setup_test_env(&env);
+    let (depositor, beneficiary, token_id, vault_client, _) = setup_test_env(&env);
 
-    stream_client.create_stream(&sender, &recipient, &token_id, &100, &0);
+    vault_client.open_vault(&depositor, &beneficiary, &token_id, &100, &0);
 }
 
 #[test]
-fn test_cancel_stream() {
+fn test_terminate_vault() {
     let env = Env::default();
-    let (sender, recipient, token_id, stream_client, token_client) = setup_test_env(&env);
+    let (depositor, beneficiary, token_id, vault_client, token_client) = setup_test_env(&env);
 
     env.ledger().set_timestamp(100);
-    stream_client.create_stream(&sender, &recipient, &token_id, &100, &10);
+    vault_client.open_vault(&depositor, &beneficiary, &token_id, &100, &10);
 
     // Cancel at t=5 (50% vested)
     env.ledger().set_timestamp(105);
-    stream_client.cancel_stream(&1);
+    vault_client.terminate_vault(&1);
 
-    // Vested (50) should go to recipient, remainder (50) should go back to sender.
-    assert_eq!(token_client.balance(&sender), 950);
-    assert_eq!(token_client.balance(&recipient), 50);
-    assert_eq!(token_client.balance(&stream_client.address), 0);
+    // Vested (50) should go to beneficiary, remainder (50) should go back to depositor.
+    assert_eq!(token_client.balance(&depositor), 950);
+    assert_eq!(token_client.balance(&beneficiary), 50);
+    assert_eq!(token_client.balance(&vault_client.address), 0);
 
-    // Verify stream state has been updated
-    let stream = stream_client.get_stream(&1);
-    assert_eq!(stream.deposit, 50);
-    assert_eq!(stream.duration, 5);
-    assert_eq!(stream.withdrawn, 50);
+    // Verify vault state has been updated
+    let vault = vault_client.get_vault(&1);
+    assert_eq!(vault.principal, 50);
+    assert_eq!(vault.duration, 5);
+    assert_eq!(vault.withdrawn_amount, 50);
 }
 
 #[test]
-fn test_list_streams_for_sender_and_recipient() {
+fn test_list_vaults_for_depositor_and_beneficiary() {
     let env = Env::default();
-    let (sender, recipient, token_id, stream_client, _) = setup_test_env(&env);
-    let other_recipient = Address::generate(&env);
+    let (depositor, beneficiary, token_id, vault_client, _) = setup_test_env(&env);
+    let other_beneficiary = Address::generate(&env);
 
-    stream_client.create_stream(&sender, &recipient, &token_id, &100, &10);
-    stream_client.create_stream(&sender, &other_recipient, &token_id, &100, &10);
+    vault_client.open_vault(&depositor, &beneficiary, &token_id, &100, &10);
+    vault_client.open_vault(&depositor, &other_beneficiary, &token_id, &100, &10);
 
     assert_eq!(
-        stream_client.list_streams_for(&sender),
+        vault_client.list_user_vaults(&depositor),
         Vec::from_array(&env, [1, 2])
     );
     assert_eq!(
-        stream_client.list_streams_for(&recipient),
+        vault_client.list_user_vaults(&beneficiary),
         Vec::from_array(&env, [1])
     );
     assert_eq!(
-        stream_client.list_streams_for(&other_recipient),
+        vault_client.list_user_vaults(&other_beneficiary),
         Vec::from_array(&env, [2])
     );
 }
@@ -206,52 +206,52 @@ fn test_list_streams_for_sender_and_recipient() {
 #[test]
 fn test_partial_withdrawals_only_transfer_newly_vested_amount() {
     let env = Env::default();
-    let (sender, recipient, token_id, stream_client, token_client) = setup_test_env(&env);
+    let (depositor, beneficiary, token_id, vault_client, token_client) = setup_test_env(&env);
 
     env.ledger().set_timestamp(100);
-    stream_client.create_stream(&sender, &recipient, &token_id, &100, &10);
+    vault_client.open_vault(&depositor, &beneficiary, &token_id, &100, &10);
 
     env.ledger().set_timestamp(103);
-    assert_eq!(stream_client.withdraw(&1), 30);
+    assert_eq!(vault_client.release_matured(&1), 30);
 
     env.ledger().set_timestamp(107);
-    assert_eq!(stream_client.withdraw(&1), 40);
-    assert_eq!(token_client.balance(&recipient), 70);
-    assert_eq!(stream_client.get_stream(&1).withdrawn, 70);
+    assert_eq!(vault_client.release_matured(&1), 40);
+    assert_eq!(token_client.balance(&beneficiary), 70);
+    assert_eq!(vault_client.get_vault(&1).withdrawn_amount, 70);
 }
 
 #[test]
 fn test_cancel_after_partial_withdrawal_settles_remaining_funds() {
     let env = Env::default();
-    let (sender, recipient, token_id, stream_client, token_client) = setup_test_env(&env);
+    let (depositor, beneficiary, token_id, vault_client, token_client) = setup_test_env(&env);
 
     env.ledger().set_timestamp(100);
-    stream_client.create_stream(&sender, &recipient, &token_id, &100, &10);
+    vault_client.open_vault(&depositor, &beneficiary, &token_id, &100, &10);
 
     env.ledger().set_timestamp(103);
-    stream_client.withdraw(&1);
+    vault_client.release_matured(&1);
 
     env.ledger().set_timestamp(106);
-    stream_client.cancel_stream(&1);
+    vault_client.terminate_vault(&1);
 
-    assert_eq!(token_client.balance(&sender), 940);
-    assert_eq!(token_client.balance(&recipient), 60);
-    assert_eq!(token_client.balance(&stream_client.address), 0);
+    assert_eq!(token_client.balance(&depositor), 940);
+    assert_eq!(token_client.balance(&beneficiary), 60);
+    assert_eq!(token_client.balance(&vault_client.address), 0);
 
-    let stream = stream_client.get_stream(&1);
-    assert_eq!(stream.deposit, 60);
-    assert_eq!(stream.withdrawn, 60);
+    let vault = vault_client.get_vault(&1);
+    assert_eq!(vault.principal, 60);
+    assert_eq!(vault.withdrawn_amount, 60);
 }
 
 #[test]
-fn test_self_stream_is_listed_only_once() {
+fn test_self_vault_is_listed_only_once() {
     let env = Env::default();
-    let (sender, _, token_id, stream_client, _) = setup_test_env(&env);
+    let (depositor, _, token_id, vault_client, _) = setup_test_env(&env);
 
-    stream_client.create_stream(&sender, &sender, &token_id, &100, &10);
+    vault_client.open_vault(&depositor, &depositor, &token_id, &100, &10);
 
     assert_eq!(
-        stream_client.list_streams_for(&sender),
+        vault_client.list_user_vaults(&depositor),
         Vec::from_array(&env, [1])
     );
 }
