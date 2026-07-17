@@ -73,11 +73,17 @@ impl StratosContract {
             let mut beneficiary_vaults: Vec<u64> = env
                 .storage()
                 .persistent()
-                .get(&(Symbol::new(&env, "beneficiary_to_vaults"), beneficiary.clone()))
+                .get(&(
+                    Symbol::new(&env, "beneficiary_to_vaults"),
+                    beneficiary.clone(),
+                ))
                 .unwrap_or(Vec::new(&env));
             beneficiary_vaults.push_back(counter);
             env.storage().persistent().set(
-                &(Symbol::new(&env, "beneficiary_to_vaults"), beneficiary.clone()),
+                &(
+                    Symbol::new(&env, "beneficiary_to_vaults"),
+                    beneficiary.clone(),
+                ),
                 &beneficiary_vaults,
             );
         }
@@ -182,7 +188,11 @@ impl StratosContract {
         }
 
         if to_depositor > 0 {
-            token_client.transfer(&env.current_contract_address(), &vault.depositor, &to_depositor);
+            token_client.transfer(
+                &env.current_contract_address(),
+                &vault.depositor,
+                &to_depositor,
+            );
         }
 
         // Cancelled vault is updated so that principal = matured and duration = elapsed
