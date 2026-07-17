@@ -1,3 +1,4 @@
+# Stratos CI Workflow Configuration
 name: CI
 
 on:
