@@ -2,7 +2,7 @@
 
 <div align="center">
 
-[![CI](https://github.com/ranzer001/Flowpoint/actions/workflows/ci.yml/badge.svg)](https://github.com/ranzer001/Flowpoint/actions/workflows/ci.yml)
+[![CI](https://github.com/mehtarohan5757/stellarorg/actions/workflows/ci.yml/badge.svg)](https://github.com/mehtarohan5757/stellarorg/actions/workflows/ci.yml)
 [![Stellar Testnet](https://img.shields.io/badge/Stellar-Testnet-7B61FF?logo=stellar&logoColor=white)](https://stellar.org)
 [![Soroban](https://img.shields.io/badge/Soroban-SDK%20v25-FF5A00?logo=rust&logoColor=white)](https://soroban.stellar.org)
 [![Next.js](https://img.shields.io/badge/Next.js-14-black?logo=next.js)](https://nextjs.org)
@@ -315,8 +315,8 @@ test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 ### 1. Clone & Install
 
 ```bash
-git clone https://github.com/ranzer001/Flowpoint.git
-cd Flowpoint
+git clone https://github.com/mehtarohan5757/stellarorg.git
+cd stellarorg
 
 # Install frontend dependencies
 cd frontend && npm install && cd ..
@@ -430,7 +430,7 @@ This project was built incrementally in **15 meaningful commits** reflecting rea
 | 14 | `chore: testnet deployment + real contract addresses wired in` |
 | 15 | `docs: README with full evidence (addresses, tx hashes, screenshots)` |
 
-Full commit history: [View on GitHub ↗](https://github.com/ranzer001/Flowpoint/commits/main)
+Full commit history: [View on GitHub ↗](https://github.com/mehtarohan5757/stellarorg/commits/main)
 
 ---
 
