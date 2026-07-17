@@ -16,11 +16,11 @@ pub struct TokenContract;
 #[contractimpl]
 impl TokenContract {
     pub fn name(env: Env) -> String {
-        String::from_str(&env, "Stream Vault Token")
+        String::from_str(&env, "Stratos Vesting Token")
     }
 
     pub fn symbol(env: Env) -> String {
-        String::from_str(&env, "SV")
+        String::from_str(&env, "SVT")
     }
 
     pub fn decimals(_env: Env) -> u32 {

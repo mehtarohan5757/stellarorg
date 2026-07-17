@@ -3,32 +3,32 @@ use soroban_sdk::{contract, contractimpl, contracttype, Address, Env, Symbol, Ve
 
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Stream {
-    pub sender: Address,
-    pub recipient: Address,
-    pub deposit: i128,
+pub struct VestingVault {
+    pub depositor: Address,
+    pub beneficiary: Address,
+    pub principal: i128,
     pub start_time: u64,
     pub duration: u64,
-    pub withdrawn: i128,
+    pub withdrawn_amount: i128,
     pub token: Address,
 }
 
 #[contract]
-pub struct StreamContract;
+pub struct StratosContract;
 
 #[contractimpl]
-impl StreamContract {
-    pub fn create_stream(
+impl StratosContract {
+    pub fn open_vault(
         env: Env,
-        sender: Address,
-        recipient: Address,
+        depositor: Address,
+        beneficiary: Address,
         token: Address,
-        deposit: i128,
+        principal: i128,
         duration: u64,
     ) -> u64 {
-        sender.require_auth();
-        if deposit <= 0 {
-            panic!("deposit must be positive");
+        depositor.require_auth();
+        if principal <= 0 {
+            panic!("principal must be positive");
         }
         if duration <= 0 {
             panic!("duration must be positive");
@@ -37,121 +37,121 @@ impl StreamContract {
         let mut counter = env
             .storage()
             .instance()
-            .get(&Symbol::new(&env, "counter"))
+            .get(&Symbol::new(&env, "vault_id_counter"))
             .unwrap_or(0u64);
         counter += 1;
         env.storage()
             .instance()
-            .set(&Symbol::new(&env, "counter"), &counter);
+            .set(&Symbol::new(&env, "vault_id_counter"), &counter);
 
-        let stream = Stream {
-            sender: sender.clone(),
-            recipient: recipient.clone(),
-            deposit,
+        let vault = VestingVault {
+            depositor: depositor.clone(),
+            beneficiary: beneficiary.clone(),
+            principal,
             start_time: env.ledger().timestamp(),
             duration,
-            withdrawn: 0,
+            withdrawn_amount: 0,
             token: token.clone(),
         };
 
-        env.storage().persistent().set(&counter, &stream);
+        env.storage().persistent().set(&counter, &vault);
 
-        // Index the stream ID for the sender
-        let mut sender_streams: Vec<u64> = env
+        // Index the vault ID for the depositor
+        let mut depositor_vaults: Vec<u64> = env
             .storage()
             .persistent()
-            .get(&(Symbol::new(&env, "sender_streams"), sender.clone()))
+            .get(&(Symbol::new(&env, "depositor_to_vaults"), depositor.clone()))
             .unwrap_or(Vec::new(&env));
-        sender_streams.push_back(counter);
+        depositor_vaults.push_back(counter);
         env.storage().persistent().set(
-            &(Symbol::new(&env, "sender_streams"), sender.clone()),
-            &sender_streams,
+            &(Symbol::new(&env, "depositor_to_vaults"), depositor.clone()),
+            &depositor_vaults,
         );
 
-        // Index the stream ID for the recipient
-        if sender != recipient {
-            let mut recipient_streams: Vec<u64> = env
+        // Index the vault ID for the beneficiary
+        if depositor != beneficiary {
+            let mut beneficiary_vaults: Vec<u64> = env
                 .storage()
                 .persistent()
-                .get(&(Symbol::new(&env, "recipient_streams"), recipient.clone()))
+                .get(&(Symbol::new(&env, "beneficiary_to_vaults"), beneficiary.clone()))
                 .unwrap_or(Vec::new(&env));
-            recipient_streams.push_back(counter);
+            beneficiary_vaults.push_back(counter);
             env.storage().persistent().set(
-                &(Symbol::new(&env, "recipient_streams"), recipient.clone()),
-                &recipient_streams,
+                &(Symbol::new(&env, "beneficiary_to_vaults"), beneficiary.clone()),
+                &beneficiary_vaults,
             );
         }
 
         // Perform inter-contract call to lock deposit
         let token_client = soroban_sdk::token::Client::new(&env, &token);
-        token_client.transfer(&sender, &env.current_contract_address(), &deposit);
+        token_client.transfer(&depositor, &env.current_contract_address(), &principal);
 
         env.events().publish(
             (
-                Symbol::new(&env, "stream_created"),
+                Symbol::new(&env, "vault_opened"),
                 counter,
-                sender,
-                recipient,
+                depositor,
+                beneficiary,
             ),
-            deposit,
+            principal,
         );
 
         counter
     }
 
-    pub fn get_stream(env: Env, stream_id: u64) -> Stream {
+    pub fn get_vault(env: Env, vault_id: u64) -> VestingVault {
         env.storage()
             .persistent()
-            .get(&stream_id)
-            .expect("stream not found")
+            .get(&vault_id)
+            .expect("vault not found")
     }
 
-    pub fn vested_amount(env: Env, stream_id: u64) -> i128 {
-        let stream: Stream = env
+    pub fn matured_balance(env: Env, vault_id: u64) -> i128 {
+        let vault: VestingVault = env
             .storage()
             .persistent()
-            .get(&stream_id)
-            .expect("stream not found");
+            .get(&vault_id)
+            .expect("vault not found");
         let now = env.ledger().timestamp();
-        let elapsed = now.saturating_sub(stream.start_time);
+        let elapsed = now.saturating_sub(vault.start_time);
 
-        if elapsed >= stream.duration {
-            stream.deposit
+        if elapsed >= vault.duration {
+            vault.principal
         } else {
-            stream.deposit * (elapsed as i128) / (stream.duration as i128)
+            vault.principal * (elapsed as i128) / (vault.duration as i128)
         }
     }
 
-    pub fn withdraw(env: Env, stream_id: u64) -> i128 {
-        let mut stream: Stream = env
+    pub fn release_matured(env: Env, vault_id: u64) -> i128 {
+        let mut vault: VestingVault = env
             .storage()
             .persistent()
-            .get(&stream_id)
-            .expect("stream not found");
-        stream.recipient.require_auth();
+            .get(&vault_id)
+            .expect("vault not found");
+        vault.beneficiary.require_auth();
 
-        let vested = Self::vested_amount(env.clone(), stream_id);
-        let withdrawable = vested - stream.withdrawn;
+        let matured = Self::matured_balance(env.clone(), vault_id);
+        let withdrawable = matured - vault.withdrawn_amount;
         if withdrawable <= 0 {
             panic!("nothing to withdraw");
         }
 
-        stream.withdrawn += withdrawable;
-        env.storage().persistent().set(&stream_id, &stream);
+        vault.withdrawn_amount += withdrawable;
+        env.storage().persistent().set(&vault_id, &vault);
 
-        // Perform inter-contract transfer to recipient
-        let token_client = soroban_sdk::token::Client::new(&env, &stream.token);
+        // Perform inter-contract transfer to beneficiary
+        let token_client = soroban_sdk::token::Client::new(&env, &vault.token);
         token_client.transfer(
             &env.current_contract_address(),
-            &stream.recipient,
+            &vault.beneficiary,
             &withdrawable,
         );
 
         env.events().publish(
             (
-                Symbol::new(&env, "withdrawal"),
-                stream_id,
-                stream.recipient.clone(),
+                Symbol::new(&env, "matured_withdrawn"),
+                vault_id,
+                vault.beneficiary.clone(),
             ),
             withdrawable,
         );
@@ -159,68 +159,68 @@ impl StreamContract {
         withdrawable
     }
 
-    pub fn cancel_stream(env: Env, stream_id: u64) {
-        let stream: Stream = env
+    pub fn terminate_vault(env: Env, vault_id: u64) {
+        let vault: VestingVault = env
             .storage()
             .persistent()
-            .get(&stream_id)
-            .expect("stream not found");
-        stream.sender.require_auth();
+            .get(&vault_id)
+            .expect("vault not found");
+        vault.depositor.require_auth();
 
-        let vested = Self::vested_amount(env.clone(), stream_id);
-        let to_recipient = vested - stream.withdrawn;
-        let to_sender = stream.deposit - vested;
+        let matured = Self::matured_balance(env.clone(), vault_id);
+        let to_beneficiary = matured - vault.withdrawn_amount;
+        let to_depositor = vault.principal - matured;
 
-        let token_client = soroban_sdk::token::Client::new(&env, &stream.token);
+        let token_client = soroban_sdk::token::Client::new(&env, &vault.token);
 
-        if to_recipient > 0 {
+        if to_beneficiary > 0 {
             token_client.transfer(
                 &env.current_contract_address(),
-                &stream.recipient,
-                &to_recipient,
+                &vault.beneficiary,
+                &to_beneficiary,
             );
         }
 
-        if to_sender > 0 {
-            token_client.transfer(&env.current_contract_address(), &stream.sender, &to_sender);
+        if to_depositor > 0 {
+            token_client.transfer(&env.current_contract_address(), &vault.depositor, &to_depositor);
         }
 
-        // Cancelled stream is updated so that deposit = vested and duration = elapsed
+        // Cancelled vault is updated so that principal = matured and duration = elapsed
         let now = env.ledger().timestamp();
-        let elapsed = now.saturating_sub(stream.start_time);
-        let mut updated_stream = stream.clone();
-        updated_stream.deposit = vested;
-        updated_stream.duration = elapsed.max(1);
-        updated_stream.withdrawn = vested;
-        env.storage().persistent().set(&stream_id, &updated_stream);
+        let elapsed = now.saturating_sub(vault.start_time);
+        let mut updated_vault = vault.clone();
+        updated_vault.principal = matured;
+        updated_vault.duration = elapsed.max(1);
+        updated_vault.withdrawn_amount = matured;
+        env.storage().persistent().set(&vault_id, &updated_vault);
 
         env.events().publish(
             (
-                Symbol::new(&env, "stream_cancelled"),
-                stream_id,
-                stream.sender.clone(),
+                Symbol::new(&env, "vault_terminated"),
+                vault_id,
+                vault.depositor.clone(),
             ),
-            to_sender,
+            to_depositor,
         );
     }
 
-    pub fn list_streams_for(env: Env, address: Address) -> Vec<u64> {
-        let sender_streams: Vec<u64> = env
+    pub fn list_user_vaults(env: Env, address: Address) -> Vec<u64> {
+        let depositor_vaults: Vec<u64> = env
             .storage()
             .persistent()
-            .get(&(Symbol::new(&env, "sender_streams"), address.clone()))
+            .get(&(Symbol::new(&env, "depositor_to_vaults"), address.clone()))
             .unwrap_or(Vec::new(&env));
-        let recipient_streams: Vec<u64> = env
+        let beneficiary_vaults: Vec<u64> = env
             .storage()
             .persistent()
-            .get(&(Symbol::new(&env, "recipient_streams"), address.clone()))
+            .get(&(Symbol::new(&env, "beneficiary_to_vaults"), address.clone()))
             .unwrap_or(Vec::new(&env));
 
         let mut result = Vec::new(&env);
-        for id in sender_streams.iter() {
+        for id in depositor_vaults.iter() {
             result.push_back(id);
         }
-        for id in recipient_streams.iter() {
+        for id in beneficiary_vaults.iter() {
             let mut duplicate = false;
             for r_id in result.iter() {
                 if r_id == id {
