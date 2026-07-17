@@ -1,34 +1,34 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { WalletConnect } from '../components/WalletConnect';
-import { CreateStreamForm } from '../components/CreateStreamForm';
-import { Dashboard } from '../components/Dashboard';
-import { ActivityFeed, ActivityEvent } from '../components/ActivityFeed';
+import { WalletConnection } from '../modules/vault-interface/WalletConnection';
+import { CreateVaultForm } from '../modules/vault-interface/CreateVaultForm';
+import { DashboardStats } from '../modules/vault-interface/DashboardStats';
+import { ActivityLog, ActivityEvent } from '../modules/vault-interface/ActivityLog';
 import {
   connectWallet,
   getTokenBalance,
-  listStreamsFor,
-  getStreamDetails,
-  createStream,
-  withdrawFromStream,
-  cancelStream,
-  StreamInfo,
-  addTokenToWallet,
-  mintTokens,
-} from '../lib/stellar';
-import { ShieldCheck, Flame } from 'lucide-react';
+  listVaultsFor,
+  getVaultDetails,
+  openVault,
+  releaseFromVault,
+  terminateVault,
+  VaultInfo,
+  registerAssetInWallet,
+  mintAsset,
+} from '../core/handlers/stellar';
+import { ShieldCheck, Coins } from 'lucide-react';
 
 export default function Home() {
   const [address, setAddress] = useState('');
   const [balance, setBalance] = useState(0);
-  const [streams, setStreams] = useState<StreamInfo[]>([]);
+  const [vaults, setVaults] = useState<VaultInfo[]>([]);
   const [events, setEvents] = useState<ActivityEvent[]>([]);
   
   const [connecting, setConnecting] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [loadingWithdrawId, setLoadingWithdrawId] = useState<number | null>(null);
-  const [loadingCancelId, setLoadingCancelId] = useState<number | null>(null);
+  const [creatingVault, setCreatingVault] = useState(false);
+  const [loadingReleaseId, setLoadingReleaseId] = useState<number | null>(null);
+  const [loadingTerminateId, setLoadingTerminateId] = useState<number | null>(null);
   
   const [errorNotice, setErrorNotice] = useState<{ message: string; type: 'error' | 'info' | 'warning' } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -91,17 +91,17 @@ export default function Home() {
       const tokenBal = await getTokenBalance(userAddress);
       setBalance(tokenBal);
 
-      // Get streams list
-      const streamIds = await listStreamsFor(userAddress);
+      // Get vaults list
+      const vaultIds = await listVaultsFor(userAddress);
       
-      const streamList: StreamInfo[] = [];
-      for (const id of streamIds) {
-        const details = await getStreamDetails(id);
+      const vaultList: VaultInfo[] = [];
+      for (const id of vaultIds) {
+        const details = await getVaultDetails(id);
         if (details) {
-          streamList.push(details);
+          vaultList.push(details);
         }
       }
-      setStreams(streamList);
+      setVaults(vaultList);
     } catch (err) {
       setErrorNotice(parseError(err));
     } finally {
@@ -126,7 +126,7 @@ export default function Home() {
   const handleDisconnect = () => {
     setAddress('');
     setBalance(0);
-    setStreams([]);
+    setVaults([]);
     setErrorNotice({
       message: 'Wallet disconnected successfully.',
       type: 'info',
@@ -137,12 +137,12 @@ export default function Home() {
     setErrorNotice(null);
     try {
       setErrorNotice({
-        message: 'Requesting to add SV to Freighter...',
+        message: 'Requesting to register SVT asset in Freighter...',
         type: 'info',
       });
-      await addTokenToWallet();
+      await registerAssetInWallet();
       setErrorNotice({
-        message: 'SV token successfully added/verified in your Freighter wallet!',
+        message: 'SVT token successfully added/verified in your Freighter wallet!',
         type: 'info',
       });
     } catch (err) {
@@ -155,12 +155,12 @@ export default function Home() {
     setErrorNotice(null);
     try {
       setErrorNotice({
-        message: 'Minting 1000 SV from the testnet faucet... Please wait.',
+        message: 'Minting 1000 SVT from the faucet... Please wait.',
         type: 'info',
       });
-      const txHash = await mintTokens(address, 1000);
+      const txHash = await mintAsset(address, 1000);
       setErrorNotice({
-        message: `Successfully minted 1000 SV to your wallet! Hash: ${txHash.slice(0, 16)}...`,
+        message: `Successfully minted 1000 SVT to your wallet! Hash: ${txHash.slice(0, 16)}...`,
         type: 'info',
       });
       await loadBlockchainData(address);
@@ -169,17 +169,16 @@ export default function Home() {
     }
   };
 
-  const handleCreateStream = async (recipient: string, amount: number, duration: number) => {
-    setCreating(true);
+  const handleCreateVault = async (recipient: string, amount: number, duration: number) => {
+    setCreatingVault(true);
     setErrorNotice(null);
     try {
-      const txHash = await createStream(address, recipient, amount, duration);
+      const txHash = await openVault(address, recipient, amount, duration);
       
-      // Add event to feed
       const newEvent: ActivityEvent = {
         id: Math.random().toString(),
         type: 'created',
-        streamId: streams.length + 1, // temporary mock ID calculation for feed
+        vaultId: vaults.length + 1, // temporary mock ID calculation for feed
         amount,
         timestamp: Math.floor(Date.now() / 1000),
         txHash,
@@ -187,41 +186,39 @@ export default function Home() {
       setEvents(prev => [newEvent, ...prev]);
 
       setErrorNotice({
-        message: `Vesting stream of ${amount} SV initiated successfully! Hash: ${txHash.slice(0, 16)}...`,
+        message: `Vesting vault of ${amount} SVT opened successfully! Hash: ${txHash.slice(0, 16)}...`,
         type: 'info',
       });
 
-      // Reload
       await loadBlockchainData(address);
     } catch (err) {
       setErrorNotice(parseError(err));
     } finally {
-      setCreating(false);
+      setCreatingVault(false);
     }
   };
 
-  const handleWithdraw = async (streamId: number) => {
-    setLoadingWithdrawId(streamId);
+  const handleWithdraw = async (vaultId: number) => {
+    setLoadingReleaseId(vaultId);
     setErrorNotice(null);
     try {
-      const txHash = await withdrawFromStream(address, streamId);
+      const txHash = await releaseFromVault(address, vaultId);
 
-      // Find stream details to log amount
-      const targetStream = streams.find(s => s.id === streamId);
-      const amountWithdrawn = targetStream ? (targetStream.deposit - targetStream.withdrawn) : 0; // estimation
+      const targetVault = vaults.find(v => v.id === vaultId);
+      const amountReleased = targetVault ? (targetVault.principal - targetVault.withdrawnAmount) : 0; // estimation
 
       const newEvent: ActivityEvent = {
         id: Math.random().toString(),
         type: 'withdrawn',
-        streamId,
-        amount: amountWithdrawn,
+        vaultId,
+        amount: amountReleased,
         timestamp: Math.floor(Date.now() / 1000),
         txHash,
       };
       setEvents(prev => [newEvent, ...prev]);
 
       setErrorNotice({
-        message: `Tokens withdrawn successfully! Hash: ${txHash.slice(0, 16)}...`,
+        message: `Matured SVT tokens released successfully! Hash: ${txHash.slice(0, 16)}...`,
         type: 'info',
       });
 
@@ -229,20 +226,20 @@ export default function Home() {
     } catch (err) {
       setErrorNotice(parseError(err));
     } finally {
-      setLoadingWithdrawId(null);
+      setLoadingReleaseId(null);
     }
   };
 
-  const handleCancel = async (streamId: number) => {
-    setLoadingCancelId(streamId);
+  const handleCancel = async (vaultId: number) => {
+    setLoadingTerminateId(vaultId);
     setErrorNotice(null);
     try {
-      const txHash = await cancelStream(address, streamId);
+      const txHash = await terminateVault(address, vaultId);
 
       const newEvent: ActivityEvent = {
         id: Math.random().toString(),
         type: 'cancelled',
-        streamId,
+        vaultId,
         amount: 0, // remainder returned
         timestamp: Math.floor(Date.now() / 1000),
         txHash,
@@ -250,7 +247,7 @@ export default function Home() {
       setEvents(prev => [newEvent, ...prev]);
 
       setErrorNotice({
-        message: `Stream cancelled successfully. Remaining unvested funds returned to sender. Hash: ${txHash.slice(0, 16)}...`,
+        message: `Vesting vault terminated successfully. Remaining unvested funds returned to depositor. Hash: ${txHash.slice(0, 16)}...`,
         type: 'info',
       });
 
@@ -258,7 +255,7 @@ export default function Home() {
     } catch (err) {
       setErrorNotice(parseError(err));
     } finally {
-      setLoadingCancelId(null);
+      setLoadingTerminateId(null);
     }
   };
 
@@ -272,9 +269,9 @@ export default function Home() {
   }, [address, loadBlockchainData]);
 
   return (
-    <main className="min-h-screen bg-[#FFFDF9] text-black pb-16">
+    <main className="min-h-screen bg-[#fafafa] text-neutral-800 pb-16">
       {/* Top Banner Wallet Panel */}
-      <WalletConnect
+      <WalletConnection
         address={address}
         balance={balance}
         connecting={connecting}
@@ -290,12 +287,12 @@ export default function Home() {
         {/* User feedback / alerts panel */}
         {errorNotice && (
           <div 
-            className={`p-4 border-2 border-black font-mono text-xs shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] flex items-center justify-between ${
+            className={`p-4 border rounded-xl font-mono text-[11px] flex items-center justify-between shadow-[0_1px_2px_rgba(0,0,0,0.02)] ${
               errorNotice.type === 'error'
-                ? 'bg-rose-50 border-rose-600 text-rose-800'
+                ? 'bg-rose-50/50 border-rose-100 text-rose-800'
                 : errorNotice.type === 'warning'
-                  ? 'bg-amber-50 border-amber-500 text-amber-800'
-                  : 'bg-emerald-50 border-emerald-500 text-emerald-800'
+                  ? 'bg-amber-50/50 border-amber-200 text-amber-800'
+                  : 'bg-emerald-50/50 border-emerald-150 text-emerald-800'
             }`}
           >
             <div className="flex items-center gap-2">
@@ -304,7 +301,7 @@ export default function Home() {
             </div>
             <button 
               onClick={() => setErrorNotice(null)} 
-              className="font-bold hover:underline font-mono text-[10px] uppercase ml-4 text-black border border-black px-1.5 py-0.5 bg-white"
+              className="font-bold hover:underline font-mono text-[10px] uppercase ml-4 text-neutral-600 hover:text-neutral-900 border border-neutral-200 rounded-lg px-2 py-1 bg-white shadow-sm"
             >
               Dismiss
             </button>
@@ -315,57 +312,57 @@ export default function Home() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
             {/* Left panels: forms & logs */}
             <div className="lg:col-span-1 space-y-8">
-              <CreateStreamForm
+              <CreateVaultForm
                 balance={balance}
-                onSubmit={handleCreateStream}
-                loading={creating}
+                onSubmit={handleCreateVault}
+                loading={creatingVault}
               />
 
-              <ActivityFeed events={events} />
+              <ActivityLog events={events} />
             </div>
 
-            {/* Right panel: Active streams board */}
+            {/* Right panel: Active vaults board */}
             <div className="lg:col-span-2 space-y-4">
-              <div className="flex items-center justify-between border-b-2 border-black pb-2 mb-4">
-                <h2 className="text-xl font-black uppercase tracking-tight text-black flex items-center gap-2">
-                  <ShieldCheck size={20} className="text-[#FF5A00]" />
-                  Active Streams
+              <div className="flex items-center justify-between border-b border-neutral-200 pb-3 mb-4">
+                <h2 className="text-sm font-bold uppercase tracking-wider text-neutral-900 flex items-center gap-2">
+                  <ShieldCheck size={16} className="text-indigo-600" />
+                  Active Vesting Vaults
                 </h2>
                 {refreshing && (
-                  <span className="font-mono text-[10px] text-gray-500 uppercase tracking-widest animate-pulse">
+                  <span className="font-mono text-[9px] text-neutral-400 uppercase tracking-widest animate-pulse">
                     Syncing...
                   </span>
                 )}
               </div>
 
-              <Dashboard
-                streams={streams}
+              <DashboardStats
+                vaults={vaults}
                 currentUserAddress={address}
                 onWithdraw={handleWithdraw}
                 onCancel={handleCancel}
-                loadingWithdrawId={loadingWithdrawId}
-                loadingCancelId={loadingCancelId}
+                loadingWithdrawId={loadingReleaseId}
+                loadingCancelId={loadingTerminateId}
                 refreshing={refreshing}
               />
             </div>
           </div>
         ) : (
-          <div className="flex flex-col items-center justify-center py-24 border-2 border-black bg-white shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] max-w-xl mx-auto text-center p-8">
-            <div className="w-16 h-16 bg-black text-[#FF5A00] flex items-center justify-center border-2 border-black shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] mb-6">
-              <Flame size={32} className="stroke-[2]" />
+          <div className="flex flex-col items-center justify-center py-24 border border-neutral-200 bg-white rounded-2xl max-w-xl mx-auto text-center p-8 shadow-sm">
+            <div className="w-12 h-12 bg-indigo-50 text-indigo-600 flex items-center justify-center rounded-xl mb-6">
+              <Coins size={24} className="stroke-[1.5]" />
             </div>
-            <h2 className="text-2xl font-black uppercase tracking-tight text-black mb-4">
-              Connect to Stream Funds
+            <h2 className="text-xl font-bold tracking-tight text-neutral-900 mb-2">
+              Connect to Manage Vaults
             </h2>
-            <p className="text-xs font-mono text-gray-500 uppercase tracking-wider max-w-sm mb-8 leading-relaxed">
-              Connect your Freighter browser wallet to initiate, monitor, and claim vesting payment streams in real time.
+            <p className="text-xs text-neutral-400 max-w-xs mb-8 leading-relaxed">
+              Connect your Freighter wallet to initialize capital streams, monitor real-time vesting, and release matured tokens.
             </p>
             <button
               onClick={handleConnect}
               disabled={connecting}
-              className="flex items-center justify-center gap-2 px-8 py-4 border-2 border-black bg-[#FF5A00] hover:bg-black hover:text-[#FF5A00] text-black font-black uppercase tracking-widest text-xs active:translate-x-[1px] active:translate-y-[1px] active:shadow-none shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] transition-all disabled:opacity-50"
+              className="flex items-center justify-center gap-2 px-6 py-3 bg-neutral-900 hover:bg-neutral-800 disabled:bg-neutral-300 text-white font-semibold rounded-xl text-xs tracking-wide transition-all shadow-sm hover:shadow disabled:cursor-not-allowed"
             >
-              {connecting ? 'Initializing connection...' : 'Unlock Vault'}
+              {connecting ? 'Initializing connection...' : 'Unlock Stratos Vaults'}
             </button>
           </div>
         )}
