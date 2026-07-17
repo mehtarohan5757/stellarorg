@@ -1,39 +1,13 @@
-# 💎 Stratos Vaults — Stellar Soroban Asset Streams
-
-<div align="center">
+# Stratos Vaults
 
 [![CI](https://github.com/mehtarohan5757/stellarorg/actions/workflows/ci.yml/badge.svg)](https://github.com/mehtarohan5757/stellarorg/actions/workflows/ci.yml)
 [![Stellar Testnet](https://img.shields.io/badge/Stellar-Testnet-7B61FF?logo=stellar&logoColor=white)](https://stellar.org)
-[![Soroban](https://img.shields.io/badge/Soroban-SDK%20v25-FF5A00?logo=rust&logoColor=white)](https://soroban.stellar.org)
-[![Next.js](https://img.shields.io/badge/Next.js-14-black?logo=next.js)](https://nextjs.org)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![License: MIT](https://img.shields.io/badge/License-MIT-22C55E.svg)](LICENSE)
 
-**Stratos Vaults** is a decentralized payment streaming and linear vesting protocol built on the Stellar network using Soroban smart contracts. It enables accounts to lock up a principal of Stratos Vesting Tokens (SVT) and stream them continuously and linearly to a beneficiary over a designated duration.
+Live Demo: `PENDING — Deploying to Cloudflare Workers static pages environment`
 
-</div>
+Demo Video (1–2 min): `PENDING — User to record the manual dashboard walkthrough and wallet interaction`
 
----
-
-## 📋 Table of Contents
-
-- [📖 Project Description](#-project-description)
-- [🏗️ Architecture](#-architecture)
-- [🛠️ Tech Stack](#-tech-stack)
-- [📜 Smart Contracts (Testnet)](#-smart-contracts-testnet)
-- [⛓️ Inter-Contract Calls](#%EF%B8%8F-inter-contract-calls)
-- [🔑 Wallet Connection (Connect / Disconnect)](#-wallet-connection-connect--disconnect)
-- [📊 Balance & Vesting Mechanics](#-balance--vesting-mechanics)
-- [⚠️ Error Handling](#%EF%B8%8F-error-handling)
-- [📸 Screenshots](#-screenshots)
-- [🚀 Setup Instructions](#-setup-instructions)
-- [🧪 Testing](#-testing)
-- [📝 Commit History Summary](#-commit-history-summary)
-- [📄 License](#-license)
-
----
-
-## 📖 Project Description
+## Project Description
 
 Stratos Vaults implements **continuous linear vesting** (Target Spec A) on-chain. Rather than relying on lump-sum payouts or manual releases, the protocol calculates matured tokens dynamically on every ledger timestamp:
 
@@ -46,9 +20,7 @@ Key features include:
 4. **Real-time Live Tickers**: Smooth high-frequency ticker updates client-side based on clock offsets.
 5. **High-End Fintech Minimalist UI**: Built using an original, clean, light-mode Fintech aesthetic with subtle rounded cards, thin hairline borders, and soft shadows.
 
----
-
-## 🏗️ Architecture
+## Architecture
 
 ```mermaid
 graph TD
@@ -75,9 +47,7 @@ The system comprises two modular smart contracts:
 - **`SVT Token Contract`**: A custom asset token implementation managing the standard asset minting and transfer routines.
 - **`StratosContract`**: The vesting custodian that holds the principal and manages calculations, releases, and terminations.
 
----
-
-## 🛠️ Tech Stack
+## Tech Stack
 
 - **Contracts**: Rust, Soroban SDK (v25)
 - **Frontend**: Next.js 14 (App Router), TypeScript, Tailwind CSS
@@ -85,27 +55,14 @@ The system comprises two modular smart contracts:
 - **Animation & Icons**: Lucide React
 - **Hosting / CI**: Cloudflare Workers, GitHub Actions
 
----
+## Smart Contracts (Testnet)
 
-## 📜 Smart Contracts (Testnet)
-
-| Contract | Address | Stellar Expert |
-|---------|---------|---------------|
+| Contract | Address | Stellar Expert Link |
+|---------|---------|--------------------|
 | **Token Contract** (`SVT`) | `CCEKQUG2J37NH6EM6VBFGN5KBAIPBSRTFU5Q7UVMMJXVBM7P3T23O67R` | [View on Stellar Expert ↗](https://stellar.expert/explorer/testnet/contract/CCEKQUG2J37NH6EM6VBFGN5KBAIPBSRTFU5Q7UVMMJXVBM7P3T23O67R) |
 | **Stratos Contract** | `CCP65ERUSMNI25ZOO7P6C4HG4FVIJBMCPZPZW7AQGQA6653EOLETMJBG` | [View on Stellar Expert ↗](https://stellar.expert/explorer/testnet/contract/CCP65ERUSMNI25ZOO7P6C4HG4FVIJBMCPZPZW7AQGQA6653EOLETMJBG) |
 
-### Contract Environment Config
-
-```env
-NEXT_PUBLIC_TOKEN_CONTRACT_ADDRESS=CCEKQUG2J37NH6EM6VBFGN5KBAIPBSRTFU5Q7UVMMJXVBM7P3T23O67R
-NEXT_PUBLIC_STREAM_CONTRACT_ADDRESS=CCP65ERUSMNI25ZOO7P6C4HG4FVIJBMCPZPZW7AQGQA6653EOLETMJBG
-NEXT_PUBLIC_STELLAR_NETWORK=testnet
-NEXT_PUBLIC_STELLAR_RPC_URL=https://soroban-testnet.stellar.org:443
-```
-
----
-
-## ⛓️ Inter-Contract Calls
+## Inter-Contract Calls
 
 This project implements genuine **cross-contract calls** using Soroban's typed contract clients. The Stratos contract invokes the SVT Token contract directly on-chain.
 
@@ -148,38 +105,39 @@ if to_depositor > 0 {
 
 ### Transaction Hash Evidence
 
-| Action | Transaction Hash | Stellar Expert |
-|--------|----------------|---------------|
+| Action | Transaction Hash | Stellar Expert Link |
+|--------|----------------|--------------------|
 | `open_vault` (locks SVT) | `1254a65133f37a5c153e17e995ebddfac658b776b05100c7b99d39baa2d2ab06` | [View ↗](https://stellar.expert/explorer/testnet/tx/1254a65133f37a5c153e17e995ebddfac658b776b05100c7b99d39baa2d2ab06) |
 | `release_matured` (transfers SVT) | `6c2b029f2c6e926bf3683ac6ce2aca217081e2543782722b62694a97bb719fc3` | [View ↗](https://stellar.expert/explorer/testnet/tx/6c2b029f2c6e926bf3683ac6ce2aca217081e2543782722b62694a97bb719fc3) |
 
----
-
-## 🔑 Wallet Connection (Connect / Disconnect)
+## Wallet Connection
 
 Stratos Vaults integrates `@creit.tech/stellar-wallets-kit` to handle Freighter wallet onboarding.
 - **Connection**: Connects to Freighter testnet, imports user public address, and queries the ledger for SVT token balances.
 - **Disconnection**: Resets state variables and securely signs off the session.
 
----
-
-## 📊 Balance & Vesting Mechanics
+## Core Mechanics
 
 - **Balance Fetching**: Real-time balance queries using standard simulated invocations to fetch `SVT` token balances.
 - **Continuous Vesting Ticker**: Client-side polling runs at 50ms intervals using local system clocks relative to the vault's `start_time` and `duration` to display real-time, incrementing decimal balances.
+- **Mathematical Linear Formula**: `calculateMaturedBalance` implements the dynamic balance calculation correctly:
+  ```typescript
+  export function calculateMaturedBalance(principal: number, startTime: number, duration: number, currentTime: number): number {
+    if (duration <= 0) return 0;
+    const elapsed = Math.max(0, currentTime - startTime);
+    if (elapsed >= duration) return principal;
+    return (principal * elapsed) / duration;
+  }
+  ```
 
----
-
-## ⚠️ Error Handling
+## Error Handling
 
 The frontend catches and displays clear error states:
 1. **Wallet Not Installed / Not Found**: Warns the user to download the Freighter extension.
 2. **User Rejected Signature**: Catches signature cancellation events gracefully.
 3. **Insufficient Balance**: Validates user inputs against available SVT balances before broadcasting transactions.
 
----
-
-## 📸 Screenshots
+## Screenshots
 
 ### Wallet Connection Modal (StellarWalletsKit)
 ![Wallet Modal](screenshots/wallet_modal.png)
@@ -199,9 +157,7 @@ The frontend catches and displays clear error states:
 ### Test Output (15 passing tests)
 ![Test Output](screenshots/test_output.png)
 
----
-
-## 🚀 Setup Instructions
+## Setup Instructions
 
 ### Prerequisites
 - [Rust](https://rustup.rs/) (stable)
@@ -232,37 +188,23 @@ cd frontend
 npm run dev
 ```
 
----
+## Testing
 
-## 🧪 Testing
+The workspace contains testing suites for both smart contracts and frontend math utilities.
 
-The repository contains 15 unit tests across the workspace testing both standard token metadata functions, minting, transfers, and complex linear vesting math (vault opening, continuous maturation, releases, and terminations).
-
-### Run All Tests
+### Smart Contract Tests (15 Passed)
 ```bash
-# From the repo root
+# Run contract tests from repo root
 cargo test --workspace
 ```
 
----
+### Frontend Tests (5 Passed)
+```bash
+# Run frontend unit tests from frontend folder
+cd frontend
+npm run test
+```
 
-## 📝 Commit History Summary
-
-This repository is built incrementally following strict development workflows. Below is the commit footprint:
-
-1. `chore: project scaffold and architectural layout routing`
-2. `feat: implement customized core contract module layers`
-3. `test: compile functional contract testing suite matrix (5+ tests)`
-4. `feat: integrate wallet authorization workflows via Freighter / StellarWalletsKit`
-5. `feat: implement tailored core feature interactive dashboard UI`
-6. `feat: configure dedicated client state handling and live ticker polling`
-7. `feat: build robust system error boundary components and loading fallbacks`
-8. `feat: optimize mobile responsive layouts and breakpoint adaptations`
-9. `ci: establish automated continuous integration workflows`
-10. `docs: populate canonical README matching verification guidelines`
-
----
-
-## 📄 License
+## License
 
 This project is licensed under the **MIT License**.

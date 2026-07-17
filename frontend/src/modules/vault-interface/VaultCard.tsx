@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowUpRight, ArrowDownLeft, Power, ShieldAlert, Sparkles } from 'lucide-react';
 import { VaultInfo } from '../../core/handlers/stellar';
+import { calculateMaturedBalance } from '../../core/utils/math';
 
 interface VaultCardProps {
   vault: VaultInfo;
@@ -30,14 +31,8 @@ export const VaultCard: React.FC<VaultCardProps> = ({
   useEffect(() => {
     const updateTicker = () => {
       const now = Math.floor(Date.now() / 1000);
+      const matured = calculateMaturedBalance(vault.principal, vault.startTime, vault.duration, now);
       const elapsed = Math.max(0, now - vault.startTime);
-      
-      let matured = 0;
-      if (elapsed >= vault.duration) {
-        matured = vault.principal;
-      } else {
-        matured = (vault.principal * elapsed) / vault.duration;
-      }
       
       setLiveMatured(matured);
       setProgress(Math.min(100, (elapsed / vault.duration) * 100));
